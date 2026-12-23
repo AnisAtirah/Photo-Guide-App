@@ -18,7 +18,7 @@ import com.photoguide.app.TouchUp
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class IconKind { DOTS, GALLERY, FLIP, WAND, LOOKS, SMOOTH, BRIGHTEN, SLIM, EYES, BACKGROUND, BACK, SHARE, TRASH, CLOSE }
+enum class IconKind { FLASH, FLASH_OFF, DOTS, GALLERY, FLIP, WAND, LOOKS, SMOOTH, BRIGHTEN, SLIM, EYES, BACKGROUND, BACK, SHARE, TRASH, CLOSE }
 
 fun TouchUp.icon(): IconKind = when (this) {
     TouchUp.SMOOTH -> IconKind.SMOOTH
@@ -39,6 +39,14 @@ fun LineIcon(kind: IconKind, color: Color, modifier: Modifier = Modifier, size: 
             drawLine(color, p(x1, y1), p(x2, y2), strokeWidth = stroke.width, cap = StrokeCap.Round)
 
         when (kind) {
+            IconKind.FLASH, IconKind.FLASH_OFF -> {
+                val bolt = Path().apply {
+                    moveTo(0.56f * s, 0.12f * s); lineTo(0.28f * s, 0.54f * s); lineTo(0.48f * s, 0.54f * s)
+                    lineTo(0.42f * s, 0.88f * s); lineTo(0.72f * s, 0.44f * s); lineTo(0.52f * s, 0.44f * s); close()
+                }
+                drawPath(bolt, color, style = stroke)
+                if (kind == IconKind.FLASH_OFF) line(0.18f, 0.18f, 0.82f, 0.82f)
+            }
             IconKind.DOTS -> listOf(0.25f, 0.5f, 0.75f).forEach { drawCircle(color, 0.06f * s, p(it, 0.5f)) }
             IconKind.GALLERY -> {
                 drawRoundRect(color, p(0.15f, 0.2f), Size(0.7f * s, 0.6f * s),

@@ -485,6 +485,25 @@ fun CameraScreen(
                             )
                         }
                     }
+                    if (!front) {
+                        Box(contentAlignment = Alignment.TopEnd) {
+                            IconTap(
+                                if (flash == FlashOption.OFF) IconKind.FLASH_OFF else IconKind.FLASH,
+                                if (flash == FlashOption.ON) Color(0xFFFFE082) else Color.White,
+                            ) {
+                                flash = FlashOption.entries[(flash.ordinal + 1) % FlashOption.entries.size]
+                            }
+                            if (flash == FlashOption.AUTO) {
+                                Text(
+                                    "A",
+                                    color = Color.White,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(top = 4.dp, end = 4.dp),
+                                )
+                            }
+                        }
+                    }
                     Spacer(Modifier.weight(1f))
                     Box(
                         Modifier
