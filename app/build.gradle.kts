@@ -18,6 +18,10 @@ android {
         targetSdk = 35
         versionCode = runNumber
         versionName = appVersion
+        // Modern phones (including realme 14T) are 64-bit ARM. One ABI keeps the download small.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     signingConfigs {
