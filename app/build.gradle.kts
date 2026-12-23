@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val tagName: String? = System.getenv("GITHUB_REF_NAME")?.takeIf { it.startsWith("v") }
+val appVersion: String = rootProject.file("VERSION").readText().trim()
 val runNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 val signingPassword: String? = System.getenv("SIGNING_PASSWORD")?.takeIf { it.isNotBlank() }
 
@@ -17,7 +17,7 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = runNumber
-        versionName = tagName?.removePrefix("v") ?: "0.1.0-dev"
+        versionName = appVersion
     }
 
     signingConfigs {

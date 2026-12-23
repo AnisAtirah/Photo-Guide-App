@@ -3,7 +3,6 @@ name: Build APK
 on:
   push:
     branches: [main]
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -30,7 +29,9 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
           mkdir -p out
-          NAME="photo-guide-${GITHUB_REF_NAME//\//-}.apk"
+          VERSION=$(cat VERSION | tr -d '[:space:]')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          NAME="photo-guide-v$VERSION.apk"
           cp app/build/outputs/apk/release/app-release.apk "out/$NAME"
           echo "APK_PATH=out/$NAME" >> "$GITHUB_ENV"
 
@@ -49,10 +50,13 @@ jobs:
           path: ${{ env.APK_PATH }}
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') && env.SIGNING_PASSWORD != ''
+        if: github.ref == 'refs/heads/main' && env.SIGNING_PASSWORD != ''
         uses: softprops/action-gh-release@v2
         with:
-          name: Photo Guide ${{ github.ref_name }}
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: Photo Guide v${{ env.VERSION }}
+          make_latest: true
           files: ${{ env.APK_PATH }}
           body: |
             Download the .apk file below on your Android phone and tap it to install.

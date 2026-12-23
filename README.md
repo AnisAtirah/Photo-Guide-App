@@ -22,6 +22,6 @@ New versions install over the old one and keep your settings.
 
 ## How builds work
 
-GitHub Actions (`.github/workflows/build.yml`) builds the app on every push to `main`. Pushing a tag like `v0.2.0` also publishes a GitHub Release with the signed APK.
+GitHub Actions (`.github/workflows/build.yml`) builds the signed APK on every push to `main` and publishes it as a GitHub Release named after the version in the `VERSION` file. Change `VERSION` to start a new release.
 
 The signing key is `signing/release.p12`. It's protected by a password stored only in the repository secret `SIGNING_PASSWORD`, so the key file alone can't sign anything.
