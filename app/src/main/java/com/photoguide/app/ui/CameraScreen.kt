@@ -385,9 +385,10 @@ fun CameraScreen(
                 .weight(1f),
             contentAlignment = Alignment.TopCenter,
         ) {
+            // No fillMaxWidth here: aspectRatio alone picks full width when the photo fits,
+            // and full height (narrower) when it doesn't, so nothing slides under the status bar.
             Box(
                 Modifier
-                    .fillMaxWidth()
                     .aspectRatio(aspect.ratio)
                     .onSizeChanged { boxSize = it }
                     .clipToBounds()
@@ -406,10 +407,16 @@ fun CameraScreen(
                     Modifier
                         .fillMaxSize()
                         .pointerInput(Unit) {
-                            detectTapGestures { pos ->
-                                engine.focus(previewView, pos.x, pos.y)
-                                focusPoint = pos
-                            }
+                            detectTapGestures(
+                                onDoubleTap = {
+                                    front = !front
+                                    zoom = 1f
+                                },
+                                onTap = { pos ->
+                                    engine.focus(previewView, pos.x, pos.y)
+                                    focusPoint = pos
+                                },
+                            )
                         }
                 )
                 GridOverlay(grid)
