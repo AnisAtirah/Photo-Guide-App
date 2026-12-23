@@ -3,6 +3,8 @@
 An Android camera app that guides you to take better photos.
 
 - **8 shot modes:** Portrait, Selfie, Group, Landscape, Food, Night, Architecture, Product. Each one turns on the right grid and shows live hints.
+- **Pose outlines (Portrait):** close-up, half body, full body, hand on hip, wave, walking, sitting, arms crossed, or Auto. Live body tracking compares the person to the outline, gives hints and can take the photo when the pose matches.
+- **Live rule-of-thirds guides:** horizon finder for Landscape, object target dot for Food and Product, face oval for Selfie, group centring.
 - **Live hints:** face position (eye line, headroom, chin), phone tilt, brightness and shake.
 - **Grids:** rule of thirds, golden ratio, golden spiral, centre cross, diagonals, square, plus a level line and a food bubble level.
 - **Looks:** Natural, Vivid, Warm Film, Soft Pastel, Cool Fade, Mono, Golden, with live preview and a strength slider.

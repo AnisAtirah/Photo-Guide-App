@@ -66,7 +66,7 @@ object Guides {
 
     val intro: List<Pair<String, String>> = listOf(
         "Pick a mode" to "Choose Portrait, Landscape, Food and more under the shutter. Each mode turns on the right grid. Double tap the screen, or the round arrow at the top right, to switch between front and back camera.",
-        "Follow the hints" to "A small hint at the top tells you how to fix the shot. Tap it for more tips.",
+        "Follow the live guide" to "In Portrait, pick a pose outline and line the person up with it. Other modes show where the horizon, the object or your face should sit. A small hint at the top tells you what to change.",
         "Add your look" to "Tap the circles for colour looks, and the wand for touch-ups. Your original photo is always saved too.",
     )
 }

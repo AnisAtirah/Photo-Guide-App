@@ -8,6 +8,11 @@ on:
 permissions:
   contents: write
 
+# One build at a time, so the newest version is always the one marked "latest".
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest

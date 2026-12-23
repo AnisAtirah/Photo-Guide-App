@@ -33,14 +33,16 @@ object HintEngine {
             ShotMode.GROUP -> group(frame, boxAspect)
             ShotMode.LANDSCAPE -> when {
                 veryBright -> Hint("Very bright. Drag the slider left a little")
-                else -> Hint("Put the horizon on the top or bottom line", good = true)
+                else -> CompositionCoach.landscapeHint(CompositionCoach.horizonInBox(frame, boxAspect))
             }
             ShotMode.FOOD -> when {
                 flash == FlashOption.ON -> Hint("Turn off the flash for food")
                 dark -> Hint("Too dark. Move near a window")
-                motion.flatness < 8f -> Hint("Nice and flat. Great top-down shot", good = true)
-                motion.flatness < 30f -> Hint("Hold the phone flatter for a top-down shot")
-                else -> Hint("Shoot from straight above, or low and close")
+                motion.flatness in 8f..30f -> Hint("Hold the phone flatter for a top-down shot")
+                else -> CompositionCoach.objectHint(mode, frame, boxAspect) ?: when {
+                    motion.flatness < 8f -> Hint("Nice and flat. Great top-down shot", good = true)
+                    else -> Hint("Shoot from straight above, or low and close")
+                }
             }
             ShotMode.NIGHT -> when {
                 motion.shake > 0.25f -> Hint("Too much shake. Rest the phone on something")
@@ -54,7 +56,8 @@ object HintEngine {
             }
             ShotMode.PRODUCT -> when {
                 veryBright -> Hint("Too much glare. Move away from direct light")
-                else -> Hint("Fill the frame. A plain background helps", good = true)
+                else -> CompositionCoach.objectHint(mode, frame, boxAspect)
+                    ?: Hint("Point the camera at the object. A plain background helps")
             }
         }
     }
@@ -92,6 +95,7 @@ object HintEngine {
             box.top < 0.0f -> Hint("Hold the phone a bit higher")
             box.height() < 0.18f -> Hint("Bring the phone a little closer")
             frame.brightness < 70f -> Hint("Face the light for a brighter selfie")
+            !CompositionCoach.faceInSelfieOval(box) -> Hint("Move your face into the oval")
             else -> Hint("Nice. Use the timer for a steady shot", good = true)
         }
     }
@@ -105,7 +109,8 @@ object HintEngine {
             faces.any { it.first.left < 0.02f || it.first.right > 0.98f || it.first.top < 0f } ->
                 Hint("$label. Someone is at the edge. Step back")
             faces.any { it.second.eyesOpen == false } -> Hint("$label. Someone blinked. Wait a moment")
-            else -> Hint("$label found. Everyone is in", good = true)
+            else -> CompositionCoach.groupHint(faces.map { it.first })?.let { Hint("$label. ${it.text}") }
+                ?: Hint("$label found. Everyone is in", good = true)
         }
     }
 }

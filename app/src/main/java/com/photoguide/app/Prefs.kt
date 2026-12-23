@@ -25,6 +25,7 @@ class Prefs(context: Context) {
     private val _darkLayout = BoolPref("darkLayout", false)
     private val _introDone = BoolPref("introDone", false)
     private val _useNightExtension = BoolPref("useNightExtension", true)
+    private val _autoShootPose = BoolPref("autoShootPose", false)
 
     var saveOriginal: Boolean
         get() = _saveOriginal.value
@@ -49,4 +50,8 @@ class Prefs(context: Context) {
     var useNightExtension: Boolean
         get() = _useNightExtension.value
         set(v) = _useNightExtension.set(v)
+
+    var autoShootPose: Boolean
+        get() = _autoShootPose.value
+        set(v) = _autoShootPose.set(v)
 }

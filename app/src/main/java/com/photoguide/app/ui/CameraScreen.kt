@@ -87,6 +87,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.photoguide.app.AspectOption
 import com.photoguide.app.CameraEngine
+import com.photoguide.app.CompositionCoach
+import com.photoguide.app.FrameMapper
+import com.photoguide.app.PoseCoach
+import com.photoguide.app.PoseResult
+import com.photoguide.app.PoseTemplate
 import com.photoguide.app.EditSettings
 import com.photoguide.app.FlashOption
 import com.photoguide.app.FrameAnalyzer
@@ -169,6 +174,8 @@ fun CameraScreen(
     var thumbs by remember { mutableStateOf<Map<Look, ImageBitmap>>(emptyMap()) }
     var focusPoint by remember { mutableStateOf<Offset?>(null) }
     var rotation by remember { mutableIntStateOf(Surface.ROTATION_0) }
+    var pose by rememberSaveable { mutableStateOf(PoseTemplate.AUTO) }
+    var poseScore by remember { mutableFloatStateOf(0f) }
 
     val boxAspect = if (boxSize.height > 0) boxSize.width.toFloat() / boxSize.height else aspect.ratio
 
@@ -236,8 +243,17 @@ fun CameraScreen(
         onDispose { listener.disable() }
     }
 
+    val poseActive = mode == ShotMode.PORTRAIT && pose != PoseTemplate.OFF
+    val joints = remember(frameInfo, boxAspect) { PoseCoach.toJoints(frameInfo, boxAspect) }
+    val templatePoints = if (!poseActive) null else if (pose == PoseTemplate.AUTO) {
+        PoseCoach.autoTemplate(joints)?.points
+    } else pose.points
+
     // Analyzer settings follow the mode.
-    analyzer.detectFaces = mode.faces && prefs.hintsOn
+    analyzer.detectFaces = mode.faces && prefs.hintsOn && !poseActive
+    analyzer.detectPose = poseActive
+    analyzer.detectObjects = prefs.hintsOn && (mode == ShotMode.FOOD || mode == ShotMode.PRODUCT)
+    analyzer.detectHorizon = prefs.hintsOn && mode == ShotMode.LANDSCAPE
     analyzer.mirrored = front
 
     // When the mode changes: right camera, suggested look, reset zoom and brightness.
@@ -271,15 +287,6 @@ fun CameraScreen(
     LaunchedEffect(zoom) { engine.setZoom(zoom) }
     LaunchedEffect(exposure) { engine.setExposure(exposure) }
 
-    // Refresh the hint a few times a second, so it doesn't flicker.
-    LaunchedEffect(Unit) {
-        while (true) {
-            hint = if (prefs.hintsOn) {
-                HintEngine.hint(mode, frameInfo, motion, boxAspect, flash, nightActive)
-            } else null
-            delay(450)
-        }
-    }
 
     // Live thumbnails for the looks strip.
     LaunchedEffect(panel) {
@@ -346,6 +353,42 @@ fun CameraScreen(
                 statusText = null
                 capturing = false
             }
+        }
+    }
+
+    // Refresh the hint a few times a second, so it doesn't flicker.
+    // In Portrait with a pose outline, the pose coach gives the hint and can take the photo by itself.
+    LaunchedEffect(Unit) {
+        var matchedSince = 0L
+        var lastAuto = 0L
+        while (true) {
+            val active = mode == ShotMode.PORTRAIT && pose != PoseTemplate.OFF
+            if (active) {
+                val j = PoseCoach.toJoints(frameInfo, boxAspect)
+                val chosen = if (pose == PoseTemplate.AUTO) PoseCoach.autoTemplate(j) else pose
+                val pts = chosen?.points
+                val result = when {
+                    frameInfo.brightness < 45f -> PoseResult(Hint("Too dark. Find more light, or try Night mode"), 0f, false)
+                    pts == null -> PoseResult(Hint("Point the camera at the person"), 0f, false)
+                    else -> PoseCoach.evaluate(pts, j, chosen?.label?.lowercase() ?: "person")
+                }
+                poseScore = result.score
+                hint = result.hint
+                val now = System.currentTimeMillis()
+                if (result.matched) {
+                    if (matchedSince == 0L) matchedSince = now
+                    if (prefs.autoShootPose && !capturing && now - matchedSince > 900 && now - lastAuto > 4000) {
+                        lastAuto = now
+                        shoot()
+                    }
+                } else matchedSince = 0L
+            } else {
+                poseScore = 0f
+                hint = if (prefs.hintsOn) {
+                    HintEngine.hint(mode, frameInfo, motion, boxAspect, flash, nightActive)
+                } else null
+            }
+            delay(if (active) 250L else 450L)
         }
     }
 
@@ -419,8 +462,25 @@ fun CameraScreen(
                             )
                         }
                 )
-                GridOverlay(grid)
-                if (mode.faces && prefs.hintsOn) FaceBoxes(frameInfo, boxAspect)
+                GridOverlay(if (poseActive && gridOverride == null) GridType.NONE else grid)
+                if (poseActive) {
+                    templatePoints?.let { PoseOutline(it, matchColor(poseScore)) }
+                    JointDots(joints)
+                } else if (mode.faces && prefs.hintsOn) {
+                    FaceBoxes(frameInfo, boxAspect)
+                }
+                if (prefs.hintsOn && mode == ShotMode.LANDSCAPE) {
+                    HorizonOverlay(CompositionCoach.horizonInBox(frameInfo, boxAspect))
+                }
+                if (prefs.hintsOn && (mode == ShotMode.FOOD || mode == ShotMode.PRODUCT)) {
+                    ObjectTargetOverlay(mode, CompositionCoach.objectInBox(frameInfo, boxAspect))
+                }
+                if (prefs.hintsOn && mode == ShotMode.SELFIE) {
+                    val inside = frameInfo.faces.any {
+                        CompositionCoach.faceInSelfieOval(FrameMapper.mapBox(it.box, frameInfo, boxAspect))
+                    }
+                    SelfieOvalOverlay(inside)
+                }
                 if (prefs.levelOn && mode.level) LevelLine(motion.tilt)
                 if (prefs.levelOn && mode == ShotMode.FOOD) FoodBubble(motion)
 
@@ -470,6 +530,10 @@ fun CameraScreen(
                             DropdownMenuItem(
                                 text = { Text("Level: ${if (prefs.levelOn) "On" else "Off"}") },
                                 onClick = { prefs.levelOn = !prefs.levelOn },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Auto shoot when pose matches: ${if (prefs.autoShootPose) "On" else "Off"}") },
+                                onClick = { prefs.autoShootPose = !prefs.autoShootPose },
                             )
                             DropdownMenuItem(
                                 text = { Text("Tips for ${mode.label}") },
@@ -635,7 +699,9 @@ fun CameraScreen(
                             if (lookStrength < 0.2f) lookStrength = 0.8f
                         },
                     )
-                    Panel.NONE -> Text(
+                    Panel.NONE -> if (mode == ShotMode.PORTRAIT) {
+                        PoseRow(pose) { pose = it }
+                    } else Text(
                         Guides.tips[mode]?.firstOrNull() ?: "",
                         color = pg.subtle,
                         fontSize = 12.sp,
@@ -824,6 +890,44 @@ private fun LooksRow(selected: Look, thumbs: Map<Look, ImageBitmap>, onPick: (Lo
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(l.label, color = if (l == selected) pg.text else pg.subtle, fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PoseRow(selected: PoseTemplate, onPick: (PoseTemplate) -> Unit) {
+    val pg = LocalPg.current
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        itemsIndexed(PoseTemplate.entries) { _, p ->
+            val isSel = p == selected
+            val color = if (isSel) pg.text else pg.subtle
+            Column(
+                Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .clickable { onPick(p) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier
+                        .width(40.dp)
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .border(if (isSel) 1.5.dp else 1.dp, if (isSel) pg.text else pg.faint.copy(alpha = 0.6f), RoundedCornerShape(3.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val pts = p.points
+                    if (pts != null) {
+                        PoseOutline(pts, color, Modifier.padding(4.dp), thumbnail = true)
+                    } else {
+                        Text(if (p == PoseTemplate.OFF) "Off" else "Auto", color = color, fontSize = 10.sp)
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(p.label, color = color, fontSize = 10.sp)
             }
         }
     }
